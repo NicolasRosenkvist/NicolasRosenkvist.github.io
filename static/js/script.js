@@ -1,12 +1,23 @@
+
 let currentWeek = 0;
 let maxUnlockedWeek = 0;
 let reasonsData = [];
 let direction = 1;
 
+const PROJECT_START_DATE = "2025-12-24";
+const PROJECT_END_DATE = "2026-12-20";
+
 function normalizeDate(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
   return d;
+}
+
+function isProjectFinished() {
+  const today = normalizeDate(new Date());
+  const endDate = normalizeDate(PROJECT_END_DATE);
+
+  return today > endDate;
 }
 
 function getCurrentWeek(startDateStr) {
@@ -20,6 +31,7 @@ function getCurrentWeek(startDateStr) {
 
   const day = cursor.getDay();
   const daysUntilMonday = day === 0 ? 1 : 8 - day;
+
   cursor.setDate(cursor.getDate() + daysUntilMonday);
 
   while (cursor <= today && week < 52) {
@@ -30,27 +42,72 @@ function getCurrentWeek(startDateStr) {
   return week;
 }
 
+function renderFinishedProject() {
+  const card = document.getElementById("mainCard");
+  const addReasonCard = document.querySelector(".add-reason");
+
+  card.innerHTML = `
+    <div class="finished-project">
+      <h2 class="week-label">Vecka 52</h2>
+      <h3>Nu behövs ingen mer anledning</h3>
+      <p>Jag älskar dig till månen och tillbaka.</p>
+      <p>❤️</p>
+    </div>
+  `;
+
+  if (addReasonCard) {
+    addReasonCard.style.display = "none";
+  }
+}
+
 function renderWeek() {
-  const weekObj = reasonsData.find(r => r.week === currentWeek);
+  const weekObj = reasonsData.find(
+    r => r.week === currentWeek
+  );
+
   if (!weekObj) return;
 
   const card = document.getElementById("mainCard");
 
-  card.classList.remove("slide-in-left", "slide-in-right");
-  card.classList.add(direction === 1 ? "slide-out-left" : "slide-out-right");
+  card.classList.remove(
+    "slide-in-left",
+    "slide-in-right"
+  );
+
+  card.classList.add(
+    direction === 1
+      ? "slide-out-left"
+      : "slide-out-right"
+  );
 
   setTimeout(() => {
-    document.getElementById("weekNumber").innerText = currentWeek;
-    document.getElementById("reason").innerText = weekObj.reason;
-    document.getElementById("memory").innerText = weekObj.memory;
+    document.getElementById("weekNumber").innerText =
+      currentWeek;
 
-    document.getElementById("prevBtn").disabled = currentWeek <= 1;
-    document.getElementById("nextBtn").disabled = currentWeek >= maxUnlockedWeek;
+    document.getElementById("reason").innerText =
+      weekObj.reason;
+
+    document.getElementById("memory").innerText =
+      weekObj.memory;
+
+    document.getElementById("prevBtn").disabled =
+      currentWeek <= 1;
+
+    document.getElementById("nextBtn").disabled =
+      currentWeek >= maxUnlockedWeek;
 
     loadMomReason();
 
-    card.classList.remove("slide-out-left", "slide-out-right");
-    card.classList.add(direction === 1 ? "slide-in-right" : "slide-in-left");
+    card.classList.remove(
+      "slide-out-left",
+      "slide-out-right"
+    );
+
+    card.classList.add(
+      direction === 1
+        ? "slide-in-right"
+        : "slide-in-left"
+    );
   }, 200);
 }
 
@@ -73,12 +130,14 @@ function goNext() {
 function saveMomReason() {
   const textarea = document.getElementById("momReason");
   const msg = document.getElementById("savedMsg");
-  const key = `momReasonWeek${currentWeek}`;
 
+  const key = `momReasonWeek${currentWeek}`;
   const text = textarea.value.trim();
+
   if (!text) return;
 
   localStorage.setItem(key, text);
+
   textarea.disabled = true;
   msg.innerText = "Sparad ❤️";
 }
@@ -86,8 +145,8 @@ function saveMomReason() {
 function loadMomReason() {
   const textarea = document.getElementById("momReason");
   const msg = document.getElementById("savedMsg");
-  const key = `momReasonWeek${currentWeek}`;
 
+  const key = `momReasonWeek${currentWeek}`;
   const saved = localStorage.getItem(key);
 
   if (saved) {
@@ -118,20 +177,42 @@ function enableSwipe() {
 }
 
 function init() {
+  if (isProjectFinished()) {
+    renderFinishedProject();
+    return;
+  }
+
   fetch("/static/json/reasons.json")
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) {
+        throw new Error("Kunde inte ladda reasons.json");
+      }
+
+      return res.json();
+    })
     .then(data => {
       reasonsData = data.reasons;
 
-      maxUnlockedWeek = getCurrentWeek("2025-12-24");
+      maxUnlockedWeek = getCurrentWeek(
+        PROJECT_START_DATE
+      );
+
       currentWeek = maxUnlockedWeek;
 
       renderWeek();
+    })
+    .catch(error => {
+      console.error("Projektfel:", error);
     });
 
-  document.getElementById("prevBtn").addEventListener("click", goPrev);
-  document.getElementById("nextBtn").addEventListener("click", goNext);
-  document.getElementById("saveBtn").addEventListener("click", saveMomReason);
+  document.getElementById("prevBtn")
+    .addEventListener("click", goPrev);
+
+  document.getElementById("nextBtn")
+    .addEventListener("click", goNext);
+
+  document.getElementById("saveBtn")
+    .addEventListener("click", saveMomReason);
 
   enableSwipe();
 }
